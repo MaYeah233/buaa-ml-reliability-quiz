@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>《可靠性中的机器学习》刷题系统 · 离线公式版</title>
+  <link rel="stylesheet" href="assets/katex/katex.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">《可靠性中的机器学习》刷题系统</h1>
+        <p class="brand-sub">605题离线公式版 · 卷面答案 v2（GitHub: <a href="https://github.com/abinacruellaz-dot/reliability-ml-exam-answers" target="_blank" rel="noopener noreferrer">abinacruellaz-dot</a>）+ 补漏 + 学生A/B小测</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn active" id="toggleFilterBtn">筛选</button>
+        <button class="icon-btn" id="printModalBtn">🖨 打印</button>
+        <button class="icon-btn" id="syncModalBtn"><span class="sync-dot" id="syncDot"></span><span id="syncBtnLabel">备份/同步</span></button>
+        <button class="icon-btn" id="themeBtn">☀️ 浅色</button>
+        <button class="icon-btn" id="drawerBtn">题号板 (0/0)</button>
+      </div>
+    </header>
+
+    <div class="progress-row">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-meta">
+        <span id="progressCounter">0 / 0</span>
+        <span class="stat-pill wrong" id="wrongPill">✕ 0</span>
+        <span class="stat-pill correct" id="correctPill">✓ 0</span>
+        <span class="stat-pill info" id="ungradedPill" title="AI补充参考题/歧义题已练数（不计分）">ℹ 0</span>
+      </div>
+    </div>
+
+    <section class="filter-panel" id="filterPanel">
+      <div class="filter-group">
+        <span class="filter-label">课次</span>
+        <div class="chip-list" id="lessonChips"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">来源</span>
+        <div class="chip-list" id="sourceChips"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">题型</span>
+        <div class="chip-list" id="typeChips"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">状态</span>
+        <div class="chip-list" id="statusChips">
+          <button class="chip" data-status="all">全部</button>
+          <button class="chip" data-status="unanswered">仅未做</button>
+          <button class="chip" data-status="wrong">错题本</button>
+          <button class="chip" data-status="starred">收藏夹</button>
+          <button class="chip" data-status="ai_ref">AI补充参考</button>
+          <button class="chip" data-status="review_note">含审查补注</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">顺序</span>
+        <div class="chip-list" id="orderChips">
+          <button class="chip" data-order="seq">顺序刷题</button>
+          <button class="chip" data-order="random">乱序刷题</button>
+        </div>
+        <button class="text-btn" id="shuffleBtn" style="display:none">↻ 重新洗牌</button>
+      </div>
+      <div class="filter-tools">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="搜索题干、选项、知识点或 KP 小节关键词…">
+        </div>
+        <div class="filter-summary">
+          <span id="matchCountText">匹配 0 题</span>
+          <button class="text-btn danger" id="resetFilteredBtn">重置当前筛选进度</button>
+        </div>
+      </div>
+    </section>
+
+    <main id="questionArea"></main>
+
+    <nav class="bottom-nav">
+      <button class="secondary-btn" id="prevBtn">← 上一题</button>
+      <div class="bottom-nav-right">
+        <button class="text-btn" id="nextUnansweredBtn">跳到下一未做</button>
+        <button class="primary-btn" id="nextBtn">下一个 →</button>
+      </div>
+    </nav>
+
+    <p class="shortcut-hint">快捷键：1-4 / A-D 选答案（判断 1/T 对、2/F 错） · Enter 提交/显答案/下一题 · ←/→ 切题 · S 收藏 · G 题号板</p>
+
+    <footer class="app-footer">
+      <p>
+        卷面参考答案 v2 出处：<a href="https://github.com/abinacruellaz-dot/reliability-ml-exam-answers" target="_blank" rel="noopener noreferrer">abinacruellaz-dot/reliability-ml-exam-answers（可靠性中的机器学习：考试复习卷面参考答案 v2）</a>；
+        其余线上小测来源已匿名化为「学生A / 学生B」（33 道重题已合并展示多源解析）；
+        50 道原资料无官方答案题目已结合第 6、8 讲课程 PPT 补充「AI 补充参考答案」，作答仅以蓝色提醒对照、不计分。
+        公式排版由内嵌离线 KaTeX（MIT License）驱动。
+      </p>
+    </footer>
+  </div>
+
+  <div class="backdrop" id="backdrop"></div>
+
+  <aside class="drawer" id="navDrawer" aria-label="题号导航">
+    <div class="drawer-head">
+      <strong>题号导航面板</strong>
+      <button class="text-btn" id="closeDrawerBtn">关闭</button>
+    </div>
+    <div class="drawer-legend">
+      <span class="legend-item"><span class="legend-box"></span>未做</span>
+      <span class="legend-item"><span class="legend-box ok"></span>正确/掌握</span>
+      <span class="legend-item"><span class="legend-box err"></span>错误/待复习</span>
+      <span class="legend-item"><span class="legend-box info"></span>AI参考/不计分</span>
+      <span class="legend-item"><span class="legend-box cur"></span>当前</span>
+      <span class="legend-item">★ 已收藏</span>
+    </div>
+    <div class="nav-grid" id="navGrid"></div>
+  </aside>
+
+  <section class="modal" id="printModal" role="dialog" aria-label="打印当前筛选题目">
+    <div class="modal-head">
+      <h2>打印当前筛选题目</h2>
+      <button class="text-btn" id="closePrintModalBtn">关闭</button>
+    </div>
+    <p class="modal-desc" id="printSummaryText">当前共匹配 0 题。</p>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="primary-btn" id="printQuestionsOnlyBtn">🖨 打印纯题目（空白练手卷）</button>
+      <button class="secondary-btn" id="printWithAnswersBtn">📄 打印题目 + 参考答案与解析</button>
+    </div>
+  </section>
+
+  <section class="modal" id="syncModal" role="dialog" aria-label="进度备份与云同步">
+    <div class="modal-head">
+      <h2>进度保存、导入导出与云同步</h2>
+      <button class="text-btn" id="closeSyncModalBtn">关闭</button>
+    </div>
+
+    <div class="modal-section">
+      <h3>当前运行环境</h3>
+      <p class="modal-desc" id="envStatusText">检测中…</p>
+    </div>
+
+    <div class="modal-section">
+      <h3>PHP 多设备云同步（可选，兼容宝塔面板）</h3>
+      <p class="modal-desc">部署到支持 PHP 的服务器（如宝塔面板）后，在下方设置自定义口令，即可在电脑/手机浏览器间按每题最新时间自动合并同步（独立命名空间存储，与其他站点应用互不干扰）。</p>
+      <div class="input-row">
+        <input type="text" id="passphraseInput" placeholder="输入自定义同步口令（如昵称+密语）">
+        <button class="primary-btn" id="savePassphraseBtn">保存并同步</button>
+        <button class="secondary-btn" id="syncNowBtn">立即同步</button>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <h3>本地 JSON 导出 / 导入（纯离线跨设备迁移）</h3>
+      <p class="modal-desc">随时导出作答记录、错题本、收藏与主观题草稿为 JSON 文件，或在任意设备上恢复。</p>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="secondary-btn" id="exportJsonBtn">⬇ 导出进度 JSON</button>
+      </div>
+      <div class="input-row" style="align-items:center">
+        <input type="file" id="importJsonInput" accept=".json,application/json">
+        <button class="secondary-btn" id="importMergeBtn">合并导入</button>
+        <button class="text-btn danger" id="importOverwriteBtn">覆盖导入</button>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <h3>危险操作</h3>
+      <button class="text-btn danger" id="resetAllBtn">清空全部本地做题记录</button>
+    </div>
+
+    <p class="modal-desc" id="syncModalMsg" style="margin-top:10px;color:var(--primary)"></p>
+  </section>
+
+  <!-- 打印专用容器（平时隐藏，仅 @media print 显示） -->
+  <section class="print-sheet" id="printSheet" aria-hidden="true"></section>
+
+  <!-- 离线脚本与题库（零外网依赖，兼容 file:// 与 HTTP/HTTPS） -->
+  <script src="assets/katex/katex.min.js"></script>
+  <script src="data/manifest.js"></script>
+  <script src="data/bank_L1.js"></script>
+  <script src="data/bank_L2.js"></script>
+  <script src="data/bank_L3.js"></script>
+  <script src="data/bank_L4.js"></script>
+  <script src="data/bank_L5.js"></script>
+  <script src="data/bank_L6.js"></script>
+  <script src="data/bank_L7.js"></script>
+  <script src="data/bank_L8.js"></script>
+  <script src="data/ai_supplement_50.js"></script>
+  <script src="js/sha256.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
